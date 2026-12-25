@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatCurrency, formatPercent } from "@/lib/format";
+import { usePrivacy } from "@/components/PrivacyContext";
+import { formatPercent } from "@/lib/format";
 import type { AccountSummary, EnrichedHolding } from "@/lib/types";
 
 interface Slice {
@@ -36,6 +37,7 @@ export function AllocationDonut({
   holdings,
   selectedAccountId,
 }: AllocationDonutProps) {
+  const { maskCurrency } = usePrivacy();
   const [mode, setMode] = useState<"account" | "asset">(
     selectedAccountId ? "asset" : "account"
   );
@@ -220,7 +222,7 @@ export function AllocationDonut({
                 {activeSlice ? activeSlice.label : "Total"}
               </span>
               <span className="tabular-nums mt-0.5 text-base font-bold text-[var(--text-primary)]">
-                {formatCurrency(
+                {maskCurrency(
                   activeSlice ? activeSlice.value : totalValue,
                   "GBP",
                   { compact: (activeSlice?.value ?? totalValue) >= 100_000 }
@@ -260,7 +262,7 @@ export function AllocationDonut({
                     </span>
                     <span className="tabular-nums flex shrink-0 items-center gap-2.5">
                       <span className="text-[var(--text-secondary)]">
-                        {formatCurrency(sl.value)}
+                        {maskCurrency(sl.value)}
                       </span>
                       <span className="w-12 text-right font-semibold text-[var(--text-primary)]">
                         {sl.pct.toFixed(1)}%

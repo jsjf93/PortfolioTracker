@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
-import { formatCurrency } from "@/lib/format";
+import { usePrivacy } from "@/components/PrivacyContext";
 import type { AccountSummary, AccountType } from "@/lib/types";
 
 const SWATCHES = [
@@ -30,6 +30,7 @@ export function AccountModal({
   accounts,
   onChanged,
 }: AccountModalProps) {
+  const { maskCurrency } = usePrivacy();
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("ISA");
   const [color, setColor] = useState(SWATCHES[0]);
@@ -191,7 +192,7 @@ export function AccountModal({
                       {acc.type} · {acc.holdingCount}{" "}
                       {acc.holdingCount === 1 ? "holding" : "holdings"} ·{" "}
                       <span className="tabular-nums">
-                        {formatCurrency(acc.totalValueGbp)}
+                        {maskCurrency(acc.totalValueGbp)}
                       </span>
                     </p>
                   </div>

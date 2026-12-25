@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatCurrency } from "@/lib/format";
+import { usePrivacy } from "@/components/PrivacyContext";
 import type { ProjectionPoint } from "@/lib/projections";
 
 interface ProjectionChartProps {
@@ -13,6 +13,7 @@ export function ProjectionChart({
   points,
   hasContributions,
 }: ProjectionChartProps) {
+  const { maskCurrency } = usePrivacy();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (points.length < 2) {
@@ -103,21 +104,21 @@ export function ProjectionChart({
             <span className="h-2 w-2 rounded-full bg-[var(--positive)]" />
             <span className="text-[var(--text-secondary)]">Bull:</span>
             <strong className="text-[var(--text-primary)]">
-              {formatCurrency(activePoint.bullGbp)}
+              {maskCurrency(activePoint.bullGbp)}
             </strong>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
             <span className="text-[var(--text-secondary)]">Base:</span>
             <strong className="text-[var(--text-primary)]">
-              {formatCurrency(activePoint.baseGbp)}
+              {maskCurrency(activePoint.baseGbp)}
             </strong>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
             <span className="text-[var(--text-secondary)]">Bear:</span>
             <strong className="text-[var(--text-primary)]">
-              {formatCurrency(activePoint.bearGbp)}
+              {maskCurrency(activePoint.bearGbp)}
             </strong>
           </span>
         </div>
@@ -158,7 +159,7 @@ export function ProjectionChart({
                 fill="var(--text-muted)"
                 className="tabular-nums"
               >
-                {formatCurrency(tick.val, "GBP", { compact: true, maxFractionDigits: 1 })}
+                {maskCurrency(tick.val, "GBP", { compact: true, maxFractionDigits: 1 })}
               </text>
             </g>
           ))}

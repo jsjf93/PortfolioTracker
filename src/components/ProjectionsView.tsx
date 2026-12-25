@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ProjectionChart } from "@/components/ProjectionChart";
+import { usePrivacy } from "@/components/PrivacyContext";
 import { formatCurrency } from "@/lib/format";
 import {
   buildDefaultAssumption,
@@ -27,6 +28,7 @@ interface ProjectionsViewProps {
 }
 
 export function ProjectionsView({ data }: ProjectionsViewProps) {
+  const { maskCurrency } = usePrivacy();
   const [years, setYears] = useState<number>(5);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
     null
@@ -182,7 +184,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
               <option value="__ALL__">All Accounts</option>
               {data.accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name} ({formatCurrency(acc.totalValueGbp)})
+                  {acc.name} ({maskCurrency(acc.totalValueGbp)})
                 </option>
               ))}
             </select>
@@ -264,10 +266,10 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
             </span>
           </div>
           <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            {formatCurrency(projection.endBearGbp)}
+            {maskCurrency(projection.endBearGbp)}
           </p>
           <p className="tabular-nums mt-1 text-xs text-[var(--text-secondary)]">
-            {formatCurrency(projection.endBearGbp - baseInvested, "GBP", {
+            {maskCurrency(projection.endBearGbp - baseInvested, "GBP", {
               signed: true,
             })}{" "}
             vs capital invested
@@ -285,10 +287,10 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
             </span>
           </div>
           <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            {formatCurrency(projection.endBaseGbp)}
+            {maskCurrency(projection.endBaseGbp)}
           </p>
           <p className="tabular-nums mt-1 text-xs text-[var(--text-secondary)]">
-            {formatCurrency(projection.endBaseGbp - baseInvested, "GBP", {
+            {maskCurrency(projection.endBaseGbp - baseInvested, "GBP", {
               signed: true,
             })}{" "}
             projected gain
@@ -306,10 +308,10 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
             </span>
           </div>
           <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            {formatCurrency(projection.endBullGbp)}
+            {maskCurrency(projection.endBullGbp)}
           </p>
           <p className="tabular-nums mt-1 text-xs text-[var(--text-secondary)]">
-            {formatCurrency(projection.endBullGbp - baseInvested, "GBP", {
+            {maskCurrency(projection.endBullGbp - baseInvested, "GBP", {
               signed: true,
             })}{" "}
             projected gain
@@ -331,9 +333,9 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                 {years}-Year Potential Value Range (GBP)
               </h2>
               <p className="tabular-nums text-xs text-[var(--text-secondary)]">
-                Starting from {formatCurrency(projection.startValueGbp)}
+                Starting from {maskCurrency(projection.startValueGbp)}
                 {projection.totalFutureContributionsGbp > 0 &&
-                  ` + ${formatCurrency(projection.totalFutureContributionsGbp)} future contributions`}
+                  ` + ${maskCurrency(projection.totalFutureContributionsGbp)} future contributions`}
               </p>
             </div>
           </div>
@@ -597,16 +599,16 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                     </td>
 
                     <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right text-[var(--text-secondary)]">
-                      {formatCurrency(row.currentGbp)}
+                      {maskCurrency(row.currentGbp)}
                     </td>
                     <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-medium text-[#d97706]">
-                      {formatCurrency(row.bearEndGbp)}
+                      {maskCurrency(row.bearEndGbp)}
                     </td>
                     <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-semibold text-[var(--text-primary)]">
-                      {formatCurrency(row.baseEndGbp)}
+                      {maskCurrency(row.baseEndGbp)}
                     </td>
                     <td className="tabular-nums whitespace-nowrap py-3 pl-2 text-right font-semibold text-[var(--positive)]">
-                      {formatCurrency(row.bullEndGbp)}
+                      {maskCurrency(row.bullEndGbp)}
                     </td>
                   </tr>
                 );

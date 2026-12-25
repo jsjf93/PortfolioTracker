@@ -14,12 +14,12 @@ import {
 import { AllocationDonut } from "@/components/AllocationDonut";
 import { AccountModal } from "@/components/AccountModal";
 import { HoldingModal } from "@/components/HoldingModal";
+import { PrivacyToggle, usePrivacy } from "@/components/PrivacyContext";
 import { ProjectionsView } from "@/components/ProjectionsView";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   formatCurrency,
   formatPercent,
-  formatQuantity,
   formatRelativeSeconds,
 } from "@/lib/format";
 import type {
@@ -46,6 +46,7 @@ export function PortfolioDashboard({
   initialData,
   authEnabled,
 }: PortfolioDashboardProps) {
+  const { maskCurrency, maskQuantity } = usePrivacy();
   const [data, setData] = useState<PortfolioSnapshotResponse>(initialData);
   const [activeTab, setActiveTab] = useState<"dashboard" | "projections">(
     "dashboard"
@@ -220,6 +221,7 @@ export function PortfolioDashboard({
               <span>Add</span>
             </button>
 
+            <PrivacyToggle />
             <ThemeToggle />
 
             {authEnabled && (
@@ -302,7 +304,7 @@ export function PortfolioDashboard({
                 </p>
               </div>
               <p className="tabular-nums mt-1.5 text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl">
-                {formatCurrency(heroValue)}
+                {maskCurrency(heroValue)}
               </p>
 
               <div className="mt-3 flex flex-wrap items-center gap-2.5">
@@ -318,7 +320,7 @@ export function PortfolioDashboard({
                   ) : (
                     <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  {formatCurrency(heroDayChangeGbp, "GBP", { signed: true })} (
+                  {maskCurrency(heroDayChangeGbp, "GBP", { signed: true })} (
                   {formatPercent(heroDayChangePct)})
                   <span className="ml-0.5 font-normal opacity-80">today</span>
                 </span>
@@ -331,7 +333,7 @@ export function PortfolioDashboard({
                         : "bg-[var(--negative-soft)] text-[var(--negative)]"
                     }`}
                   >
-                    {formatCurrency(heroPnlGbp, "GBP", { signed: true })} (
+                    {maskCurrency(heroPnlGbp, "GBP", { signed: true })} (
                     {formatPercent(heroPnlPct)})
                     <span className="ml-0.5 font-normal opacity-80">
                       total return
@@ -348,7 +350,7 @@ export function PortfolioDashboard({
                     Tracked Cost Basis
                   </span>
                   <span className="tabular-nums text-sm font-semibold text-[var(--text-primary)]">
-                    {formatCurrency(heroCostBasisGbp)}
+                    {maskCurrency(heroCostBasisGbp)}
                   </span>
                 </div>
               )}
@@ -386,7 +388,7 @@ export function PortfolioDashboard({
                 </span>
               </div>
               <p className="tabular-nums mt-2 text-lg font-bold text-[var(--text-primary)]">
-                {formatCurrency(data.totals.totalValueGbp)}
+                {maskCurrency(data.totals.totalValueGbp)}
               </p>
               <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                 {data.holdings.length} holdings
@@ -424,7 +426,7 @@ export function PortfolioDashboard({
                     </span>
                   </div>
                   <p className="tabular-nums mt-2 text-lg font-bold text-[var(--text-primary)]">
-                    {formatCurrency(acc.totalValueGbp)}
+                    {maskCurrency(acc.totalValueGbp)}
                   </p>
                   <p
                     className={`tabular-nums mt-0.5 text-[11px] font-medium ${
@@ -437,7 +439,7 @@ export function PortfolioDashboard({
                   >
                     {acc.dayChangeGbp === 0
                       ? `${acc.holdingCount} ${acc.holdingCount === 1 ? "item" : "items"}`
-                      : `${formatCurrency(acc.dayChangeGbp, "GBP", { signed: true })} (${formatPercent(acc.dayChangePct)})`}
+                      : `${maskCurrency(acc.dayChangeGbp, "GBP", { signed: true })} (${formatPercent(acc.dayChangePct)})`}
                   </p>
                 </button>
               );
@@ -584,13 +586,13 @@ export function PortfolioDashboard({
                           </td>
 
                           <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right text-[var(--text-secondary)]">
-                            {formatQuantity(h.quantity)}
+                            {maskQuantity(h.quantity)}
                           </td>
 
                           <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right">
                             <div className="text-right">
                               <div className="font-semibold text-[var(--text-primary)]">
-                                {formatCurrency(h.valueGbp)}
+                                {maskCurrency(h.valueGbp)}
                               </div>
                               <div className="text-[11px] text-[var(--text-muted)]">
                                 {h.allocationPct.toFixed(1)}%
@@ -630,7 +632,7 @@ export function PortfolioDashboard({
                                       : "text-[var(--negative)]"
                                   }`}
                                 >
-                                  {formatCurrency(h.pnlGbp, "GBP", {
+                                  {maskCurrency(h.pnlGbp, "GBP", {
                                     signed: true,
                                   })}
                                 </div>

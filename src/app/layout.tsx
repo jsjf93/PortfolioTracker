@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { InlineScript } from "@/components/InlineScript";
+import { PrivacyProvider } from "@/components/PrivacyContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -43,7 +44,9 @@ export default function RootLayout({
         <meta name="color-scheme" content="light" />
         <InlineScript html={themeInitScript} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <PrivacyProvider>{children}</PrivacyProvider>
+      </body>
     </html>
   );
 }
