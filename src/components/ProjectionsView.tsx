@@ -151,7 +151,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                   key={y}
                   type="button"
                   onClick={() => setYears(y)}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`rounded-lg px-2.5 py-2 md:py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     years === y
                       ? "bg-[var(--accent)] text-white"
                       : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -258,7 +258,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
       >
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#d97706]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--warning)]">
               Conservative · Bear ({years}Y)
             </span>
             <span className="tabular-nums rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
@@ -369,7 +369,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                       : btcGauge.zoneTone === "negative"
                         ? "bg-[var(--negative-soft)] text-[var(--negative)]"
                         : btcGauge.zoneTone === "warning"
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          ? "bg-[var(--warning-soft)] text-[var(--warning)]"
                           : "bg-[var(--accent-soft)] text-[var(--accent)]"
                   }`}
                 >
@@ -379,7 +379,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
 
               {/* Corridor Bar */}
               <div className="mt-5">
-                <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-emerald-500 via-blue-500 via-60% to-rose-500">
+                <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-[var(--positive)] via-[var(--accent)] via-60% to-[var(--negative)]">
                   <div
                     className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--text-primary)] shadow-md"
                     style={{
@@ -464,8 +464,8 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
           </div>
         </div>
 
-        {/* Mobile Stacked Cards */}
-        <div className="space-y-3 md:hidden">
+        {/* Mobile & Tablet Stacked Cards */}
+        <div className="space-y-3 lg:hidden">
           {projection.byHolding.map((row) => {
             const holding = data.holdings.find((h) => h.id === row.holdingId);
             const assumption = mergedAssumptions[row.holdingId];
@@ -521,7 +521,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                 {assumption.model === "CAGR" && (
                   <div className="grid grid-cols-3 gap-2">
                     <label className="block">
-                      <span className="block text-[10px] font-medium text-[#d97706]">
+                      <span className="block text-[10px] font-medium text-[var(--warning)]">
                         Bear %
                       </span>
                       <input
@@ -582,7 +582,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                     <span className="block text-[10px] text-[var(--text-muted)]">
                       Bear ({years}Y)
                     </span>
-                    <span className="font-medium text-[#d97706]">
+                    <span className="font-medium text-[var(--warning)]">
                       {maskCurrency(row.bearEndGbp)}
                     </span>
                   </div>
@@ -609,7 +609,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden overflow-x-auto md:block">
+        <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[680px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -685,7 +685,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                         ) : (
                           <div className="flex items-center gap-1.5 text-xs">
                             <label className="flex items-center gap-1">
-                              <span className="text-[10px] font-medium text-[#d97706]">
+                              <span className="text-[10px] font-medium text-[var(--warning)]">
                                 Bear
                               </span>
                               <input
@@ -746,7 +746,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                     <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right text-[var(--text-secondary)]">
                       {maskCurrency(row.currentGbp)}
                     </td>
-                    <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-medium text-[#d97706]">
+                    <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-medium text-[var(--warning)]">
                       {maskCurrency(row.bearEndGbp)}
                     </td>
                     <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-semibold text-[var(--text-primary)]">

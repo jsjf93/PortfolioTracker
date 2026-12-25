@@ -193,6 +193,7 @@ export function PortfolioDashboard({
             >
               <button
                 type="button"
+                aria-current={activeTab === "dashboard" ? "page" : undefined}
                 onClick={() => setActiveTab("dashboard")}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   activeTab === "dashboard"
@@ -204,6 +205,7 @@ export function PortfolioDashboard({
               </button>
               <button
                 type="button"
+                aria-current={activeTab === "projections" ? "page" : undefined}
                 onClick={() => setActiveTab("projections")}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   activeTab === "projections"
@@ -361,8 +363,9 @@ export function PortfolioDashboard({
         >
           <button
             type="button"
+            aria-current={activeTab === "dashboard" ? "page" : undefined}
             onClick={() => setActiveTab("dashboard")}
-            className={`rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`rounded-lg py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === "dashboard"
                 ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                 : "text-[var(--text-secondary)]"
@@ -372,8 +375,9 @@ export function PortfolioDashboard({
           </button>
           <button
             type="button"
+            aria-current={activeTab === "projections" ? "page" : undefined}
             onClick={() => setActiveTab("projections")}
-            className={`rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`rounded-lg py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === "projections"
                 ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                 : "text-[var(--text-secondary)]"
@@ -387,6 +391,7 @@ export function PortfolioDashboard({
           <ProjectionsView data={data} />
         ) : (
           <>
+        <h1 className="sr-only">Portfolio Overview</h1>
         {data.mode === "demo" && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]">
             <span>
@@ -583,7 +588,7 @@ export function PortfolioDashboard({
               <button
                 type="button"
                 onClick={openAddHolding}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add holding
@@ -617,43 +622,44 @@ export function PortfolioDashboard({
                 <table className="holdings-table">
                   <thead>
                     <tr className="border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                      <th scope="col" className="pb-2.5 pr-3 text-left">
+                      <th scope="col" className="pb-2.5 pr-2 text-left">
                         Asset
                       </th>
-                      <th scope="col" className="pb-2.5 px-2 text-right">
+                      <th scope="col" className="pb-2.5 px-1.5 text-right">
                         Price
                       </th>
-                      <th scope="col" className="pb-2.5 px-2 text-right">
+                      <th scope="col" className="pb-2.5 px-1.5 text-right">
                         Qty
                       </th>
-                      <th scope="col" className="pb-2.5 px-2 text-right">
+                      <th scope="col" className="pb-2.5 px-1.5 text-right">
                         Value
                       </th>
-                      <th scope="col" className="pb-2.5 px-2 text-right">
+                      <th scope="col" className="pb-2.5 px-1.5 text-right">
                         24h / 1D
                       </th>
-                      <th scope="col" className="pb-2.5 px-2 text-right">
+                      <th scope="col" className="pb-2.5 px-1.5 text-right">
                         P&amp;L
                       </th>
-                      <th scope="col" className="pb-2.5 pl-2 text-right">
+                      <th scope="col" className="pb-2.5 pl-1 text-right">
                         <span className="sr-only">Edit</span>
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border-hairline)] text-sm">
+                  <tbody className="divide-y divide-[var(--border-hairline)] text-[13px]">
                     {visibleHoldings.map((h) => {
                       const dayUp = (h.change24hPct ?? 0) >= 0;
                       const pnlUp = (h.pnlGbp ?? 0) >= 0;
                       return (
                         <tr
                           key={h.id}
-                          className="group transition-colors hover:bg-[var(--bg-hover)]"
+                          onClick={() => openEditHolding(h)}
+                          className="group transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
                         >
                           <th
                             scope="row"
-                            className="py-3 pr-3 text-left font-normal"
+                            className="py-3 pr-2 text-left font-normal"
                           >
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2">
                               <span
                                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white"
                                 style={{ backgroundColor: h.accountColor }}
@@ -661,27 +667,22 @@ export function PortfolioDashboard({
                                 {h.displaySymbol.slice(0, 4)}
                               </span>
                               <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1">
                                   <span className="whitespace-nowrap font-semibold text-[var(--text-primary)]">
                                     {h.displaySymbol}
                                   </span>
                                   <span className="whitespace-nowrap rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                                     {ASSET_BADGE[h.assetType]}
                                   </span>
-                                  {!activeAccount && (
-                                    <span className="hidden xl:inline whitespace-nowrap text-[10px] text-[var(--text-muted)]">
-                                      · {h.accountName}
-                                    </span>
-                                  )}
                                 </div>
-                                <p className="max-w-[200px] truncate text-xs text-[var(--text-secondary)]">
+                                <p className="max-w-[140px] truncate text-xs text-[var(--text-secondary)] xl:max-w-[165px]">
                                   {h.name}
                                 </p>
                               </div>
                             </div>
                           </th>
 
-                          <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right">
+                          <td className="tabular-nums whitespace-nowrap py-3 px-1.5 text-right">
                             <div className="text-right">
                               <div className="font-medium text-[var(--text-primary)]">
                                 {formatCurrency(h.unitPriceGbp)}
@@ -698,11 +699,11 @@ export function PortfolioDashboard({
                             </div>
                           </td>
 
-                          <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right text-[var(--text-secondary)]">
+                          <td className="tabular-nums whitespace-nowrap py-3 px-1.5 text-right text-[var(--text-secondary)]">
                             {maskQuantity(h.quantity)}
                           </td>
 
-                          <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right">
+                          <td className="tabular-nums whitespace-nowrap py-3 px-1.5 text-right">
                             <div className="text-right">
                               <div className="font-semibold text-[var(--text-primary)]">
                                 {maskCurrency(h.valueGbp)}
@@ -713,7 +714,7 @@ export function PortfolioDashboard({
                             </div>
                           </td>
 
-                          <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right">
+                          <td className="tabular-nums whitespace-nowrap py-3 px-1.5 text-right">
                             {h.change24hPct === null || h.assetType === "CASH" ? (
                               <span className="text-xs text-[var(--text-muted)]">
                                 —
@@ -731,7 +732,7 @@ export function PortfolioDashboard({
                             )}
                           </td>
 
-                          <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right">
+                          <td className="tabular-nums whitespace-nowrap py-3 px-1.5 text-right">
                             {h.pnlGbp === null ? (
                               <span className="text-xs text-[var(--text-muted)]">
                                 —
@@ -762,12 +763,15 @@ export function PortfolioDashboard({
                             )}
                           </td>
 
-                          <td className="py-3 pl-2 text-right">
+                          <td className="py-3 pl-1 text-right">
                             <button
                               type="button"
-                              onClick={() => openEditHolding(h)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditHolding(h);
+                              }}
                               aria-label={`Edit ${h.displaySymbol}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                              className="inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>

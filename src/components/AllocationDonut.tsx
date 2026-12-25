@@ -151,7 +151,7 @@ export function AllocationDonut({
             <button
               type="button"
               onClick={() => setMode("account")}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+              className={`rounded-md px-2.5 py-1.5 md:py-1 font-medium transition-colors cursor-pointer ${
                 effectiveMode === "account"
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -162,7 +162,7 @@ export function AllocationDonut({
             <button
               type="button"
               onClick={() => setMode("asset")}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+              className={`rounded-md px-2.5 py-1.5 md:py-1 font-medium transition-colors cursor-pointer ${
                 effectiveMode === "asset"
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

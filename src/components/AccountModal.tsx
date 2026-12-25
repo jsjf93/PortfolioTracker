@@ -36,6 +36,7 @@ export function AccountModal({
   const [color, setColor] = useState(SWATCHES[0]);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -64,6 +65,7 @@ export function AccountModal({
 
   const handleDelete = async (id: string) => {
     setDeletingId(id);
+    setConfirmDeleteId(null);
     setError(null);
     try {
       const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
@@ -128,8 +130,8 @@ export function AccountModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
               {SWATCHES.map((swatch) => (
                 <button
                   key={swatch}
@@ -148,7 +150,7 @@ export function AccountModal({
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50 cursor-pointer"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50 sm:w-auto cursor-pointer"
             >
               {saving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -197,23 +199,48 @@ export function AccountModal({
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={deletingId === acc.id || accounts.length <= 1}
-                  onClick={() => handleDelete(acc.id)}
-                  title={
-                    accounts.length <= 1
-                      ? "Keep at least one account"
-                      : `Delete ${acc.name} and its holdings`
-                  }
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--negative-soft)] hover:text-[var(--negative)] disabled:opacity-30 cursor-pointer"
-                >
-                  {deletingId === acc.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
+                {confirmDeleteId === acc.id ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="rounded-lg border border-[var(--border-hairline)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === acc.id}
+                      onClick={() => handleDelete(acc.id)}
+                      className="rounded-lg bg-[var(--negative)] px-2 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={deletingId === acc.id || accounts.length <= 1}
+                    onClick={() => setConfirmDeleteId(acc.id)}
+                    aria-label={
+                      accounts.length <= 1
+                        ? `Cannot delete ${acc.name} (keep at least one account)`
+                        : `Delete ${acc.name} and its holdings`
+                    }
+                    title={
+                      accounts.length <= 1
+                        ? "Keep at least one account"
+                        : `Delete ${acc.name} and its holdings`
+                    }
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--negative-soft)] hover:text-[var(--negative)] disabled:opacity-30 cursor-pointer"
+                  >
+                    {deletingId === acc.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePrivacy } from "@/components/PrivacyContext";
 import type { ProjectionPoint } from "@/lib/projections";
 
@@ -15,6 +15,21 @@ export function ProjectionChart({
 }: ProjectionChartProps) {
   const { maskCurrency } = usePrivacy();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(760);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setContainerWidth(Math.max(260, w));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   if (points.length < 2) {
     return (
@@ -24,10 +39,16 @@ export function ProjectionChart({
     );
   }
 
-  const width = 760;
-  const height = 290;
-  const pad = { top: 20, right: 18, bottom: 34, left: 68 };
-  const plotW = width - pad.left - pad.right;
+  const isCompact = containerWidth < 460;
+  const width = containerWidth;
+  const height = isCompact ? 220 : 290;
+  const pad = {
+    top: 18,
+    right: isCompact ? 10 : 18,
+    bottom: 30,
+    left: isCompact ? 54 : 68,
+  };
+  const plotW = Math.max(100, width - pad.left - pad.right);
   const plotH = height - pad.top - pad.bottom;
 
   const maxVal = Math.max(
@@ -74,9 +95,10 @@ export function ProjectionChart({
     y: yFor(niceMax * t),
   }));
 
-  // Choose ~5 evenly spaced X labels
+  // Choose evenly spaced X labels (fewer on narrow mobile to prevent overlap)
   const xTickIndices = (() => {
-    const count = Math.min(6, points.length);
+    const desiredCount = containerWidth < 340 ? 3 : isCompact ? 4 : 6;
+    const count = Math.min(desiredCount, points.length);
     const idxs = new Set<number>([0, points.length - 1]);
     for (let i = 1; i < count - 1; i++) {
       idxs.add(Math.round((i / (count - 1)) * (points.length - 1)));
@@ -115,7 +137,7 @@ export function ProjectionChart({
             </strong>
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--warning)]" />
             <span className="text-[var(--text-secondary)]">Bear:</span>
             <strong className="text-[var(--text-primary)]">
               {maskCurrency(activePoint.bearGbp)}
@@ -124,19 +146,26 @@ export function ProjectionChart({
         </div>
       </div>
 
-      <div className="relative w-full">
+      <div ref={containerRef} className="relative w-full">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-auto w-full select-none overflow-visible"
+          className="h-auto w-full select-none overflow-visible touch-pan-y"
           role="img"
           aria-label="Projected portfolio value range chart"
           onMouseLeave={() => setHoverIdx(null)}
+          onPointerMove={(e) => {
+            if (e.pointerType === "mouse") return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const relX = e.clientX - rect.left - pad.left;
+            const ratio = Math.max(0, Math.min(1, relX / plotW));
+            setHoverIdx(Math.round(ratio * (points.length - 1)));
+          }}
         >
           <defs>
             <linearGradient id="rangeBandGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--positive)" stopOpacity="0.18" />
               <stop offset="55%" stopColor="var(--accent)" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.10" />
+              <stop offset="100%" stopColor="var(--warning)" stopOpacity="0.10" />
             </linearGradient>
           </defs>
 
@@ -203,7 +232,7 @@ export function ProjectionChart({
           <path
             d={bearPath}
             fill="none"
-            stroke="#f59e0b"
+            stroke="var(--warning)"
             strokeWidth="1.75"
             strokeDasharray="5 4"
           />
@@ -254,7 +283,7 @@ export function ProjectionChart({
                 cx={activeX}
                 cy={yFor(activePoint.bearGbp)}
                 r="4"
-                fill="#f59e0b"
+                fill="var(--warning)"
                 stroke="var(--bg-surface)"
                 strokeWidth="2"
               />

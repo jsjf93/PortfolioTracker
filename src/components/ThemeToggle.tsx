@@ -73,6 +73,7 @@ export function ThemeToggle({
     return (
       <button
         type="button"
+        role="menuitem"
         onClick={toggle}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
       >
