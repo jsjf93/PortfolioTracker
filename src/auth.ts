@@ -45,9 +45,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const email = user.email?.toLowerCase();
       return Boolean(email && allowedEmails.includes(email));
     },
+    async jwt({ token, user, account }) {
+      const email = (user?.email ?? token.email)?.toLowerCase();
+      if (email) {
+        token.stableId = email;
+      } else if (account?.provider && account?.providerAccountId) {
+        token.stableId = `${account.provider}:${account.providerAccountId}`;
+      }
+      return token;
+    },
     async session({ session, token }) {
-      if (session.user && token.sub) {
-        session.user.id = token.sub;
+      if (session.user) {
+        const stableId =
+          (typeof token.stableId === "string" && token.stableId) ||
+          session.user.email?.toLowerCase() ||
+          token.sub;
+        if (stableId) {
+          session.user.id = stableId;
+        }
       }
       return session;
     },
@@ -78,8 +93,12 @@ export async function getCurrentUser(): Promise<AppUser | null> {
   if (!session?.user) {
     return null;
   }
+  const stableId =
+    session.user.email?.toLowerCase() ??
+    session.user.id ??
+    "authenticated-user";
   return {
-    id: session.user.id ?? session.user.email ?? "authenticated-user",
+    id: stableId,
     name: session.user.name ?? "Investor",
     email: session.user.email ?? null,
     image: session.user.image ?? null,
