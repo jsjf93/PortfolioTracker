@@ -103,7 +103,7 @@ export function AccountModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Trading212 ISA, Ledger..."
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
             </div>
             <div>
@@ -117,7 +117,7 @@ export function AccountModal({
                 id="new-account-type"
                 value={type}
                 onChange={(e) => setType(e.target.value as AccountType)}
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               >
                 <option value="ISA">ISA</option>
                 <option value="GIA">GIA</option>

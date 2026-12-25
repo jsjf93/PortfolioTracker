@@ -289,7 +289,7 @@ export function HoldingModal({
                     }}
                     placeholder='Try "Vanguard Global All Cap", "GOOGL", "Bitcoin", "GBP"...'
                     autoFocus={!isEditing}
-                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-2.5 pl-9 pr-9 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                   />
                   {searching && (
                     <Loader2
@@ -419,7 +419,7 @@ export function HoldingModal({
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
               required
-              className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
             >
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
@@ -446,7 +446,7 @@ export function HoldingModal({
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               placeholder={assetType === "CRYPTO" ? "e.g. 0.085" : "e.g. 12.5"}
-              className="tabular-nums mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="tabular-nums mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
         </div>
@@ -471,7 +471,7 @@ export function HoldingModal({
                 value={avgBuyPrice}
                 onChange={(e) => setAvgBuyPrice(e.target.value)}
                 placeholder="Leave blank if unknown"
-                className="tabular-nums flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="tabular-nums flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
               <select
                 aria-label="Average buy price currency"

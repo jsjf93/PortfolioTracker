@@ -34,6 +34,7 @@ const allowedEmails = (process.env.ALLOWED_EMAILS ?? "")
   .filter(Boolean);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   providers,
   pages: {
     signIn: "/login",

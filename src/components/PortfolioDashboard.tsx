@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
   FolderCog,
   LogOut,
+  MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
   TrendingUp,
 } from "lucide-react";
+import { signOutAction } from "@/app/actions";
 import { AllocationDonut } from "@/components/AllocationDonut";
 import { AccountModal } from "@/components/AccountModal";
 import { HoldingModal } from "@/components/HoldingModal";
@@ -62,6 +64,29 @@ export function PortfolioDashboard({
     null
   );
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(e.target as Node)
+      ) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const fetchSnapshot = useCallback(async (force = false) => {
     setRefreshing(true);
@@ -142,25 +167,29 @@ export function PortfolioDashboard({
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-xs">
+      <header className="sticky top-0 z-20 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-xs">
               <TrendingUp className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
-              <span className="block text-base font-bold tracking-tight leading-none">
+            <div className="min-w-0">
+              <span className="block truncate text-sm font-bold tracking-tight leading-none sm:text-base">
                 PortfolioTracker
               </span>
               <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--positive)]" />
-                Live GBP · Updated {relativeTime}
+                <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--positive)]" />
+                <span className="truncate">
+                  <span className="hidden sm:inline">Live GBP · Updated </span>
+                  <span className="sm:hidden">Live · </span>
+                  {relativeTime}
+                </span>
               </span>
             </div>
 
             <nav
               aria-label="Primary sections"
-              className="ml-2 hidden items-center rounded-xl bg-[var(--bg-subtle)] p-1 sm:inline-flex"
+              className="ml-2 hidden items-center rounded-xl bg-[var(--bg-subtle)] p-1 md:inline-flex"
             >
               <button
                 type="button"
@@ -187,64 +216,148 @@ export function PortfolioDashboard({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Desktop-only secondary actions (icon-only on md, labeled on lg+) */}
             <button
               type="button"
               onClick={() => fetchSnapshot(true)}
               disabled={refreshing}
               aria-label="Refresh live prices"
               title="Refresh live prices"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-60 cursor-pointer"
+              className="hidden md:inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-60 cursor-pointer"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              <span className="hidden sm:inline">Refresh</span>
+              <span className="hidden lg:inline">Refresh</span>
             </button>
 
             <button
               type="button"
               onClick={() => setAccountModalOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              aria-label="Manage accounts"
+              title="Manage accounts"
+              className="hidden md:inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <FolderCog className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Accounts</span>
+              <span className="hidden lg:inline">Accounts</span>
             </button>
 
+            {/* Primary Add button (always visible) */}
             <button
               type="button"
               onClick={openAddHolding}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
+              className="inline-flex h-9 items-center gap-1 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Add</span>
             </button>
 
+            {/* Secret mode toggle (always visible) */}
             <PrivacyToggle />
-            <ThemeToggle />
 
-            {authEnabled && (
-              <form action="/api/auth/signout" method="POST">
-                <button
-                  type="submit"
-                  aria-label="Sign out"
-                  title={`Signed in as ${data.user.name} — Sign out`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            {/* Desktop Theme & Sign out */}
+            <div className="hidden md:flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <ThemeToggle />
+              {authEnabled && (
+                <form action={signOutAction} className="inline-flex shrink-0">
+                  <button
+                    type="submit"
+                    aria-label="Sign out"
+                    title={`Signed in as ${data.user.name} — Sign out`}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--negative-soft)] hover:text-[var(--negative)] hover:border-[var(--negative)]/30 cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden xl:inline">Sign out</span>
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Mobile overflow menu */}
+            <div ref={mobileMenuRef} className="relative md:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-expanded={mobileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="More options"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              {mobileMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 origin-top-right rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-xl z-30"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </form>
-            )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={refreshing}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      fetchSnapshot(true);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 text-[var(--text-secondary)] ${refreshing ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span>Refresh live prices</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setAccountModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
+                  >
+                    <FolderCog
+                      className="h-4 w-4 text-[var(--text-secondary)]"
+                      aria-hidden="true"
+                    />
+                    <span>Manage accounts</span>
+                  </button>
+
+                  <ThemeToggle
+                    variant="menu"
+                    onToggled={() => setMobileMenuOpen(false)}
+                  />
+
+                  {authEnabled && (
+                    <>
+                      <div className="my-1 border-t border-[var(--border-hairline)]" />
+                      <form action={signOutAction}>
+                        <button
+                          type="submit"
+                          role="menuitem"
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--negative)] transition-colors hover:bg-[var(--negative-soft)] cursor-pointer"
+                        >
+                          <LogOut className="h-4 w-4" aria-hidden="true" />
+                          <span>Sign out</span>
+                        </button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:space-y-6 sm:px-6 sm:py-6">
         {/* Mobile Tab Switcher */}
         <nav
           aria-label="Mobile sections"
-          className="grid grid-cols-2 rounded-xl bg-[var(--bg-subtle)] p-1 sm:hidden"
+          className="grid grid-cols-2 rounded-xl bg-[var(--bg-subtle)] p-1 md:hidden"
         >
           <button
             type="button"
@@ -303,7 +416,7 @@ export function PortfolioDashboard({
                   {activeAccount ? activeAccount.name : "Total Portfolio Value"}
                 </p>
               </div>
-              <p className="tabular-nums mt-1.5 text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl">
+              <p className="tabular-nums mt-1.5 text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl">
                 {maskCurrency(heroValue)}
               </p>
 

@@ -44,7 +44,13 @@ function applyScheme(scheme: Scheme) {
   }
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({
+  variant = "icon",
+  onToggled,
+}: {
+  variant?: "icon" | "menu";
+  onToggled?: () => void;
+}) {
   const scheme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
@@ -60,7 +66,25 @@ export function ThemeToggle() {
       // Theme still applies even if storage is unavailable
     }
     notifyListeners();
+    onToggled?.();
   };
+
+  if (variant === "menu") {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
+      >
+        {scheme === "dark" ? (
+          <Sun className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+        ) : (
+          <Moon className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+        )}
+        <span>{scheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}</span>
+      </button>
+    );
+  }
 
   return (
     <button
