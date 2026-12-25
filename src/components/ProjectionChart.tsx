@@ -1,0 +1,284 @@
+"use client";
+
+import { useState } from "react";
+import { formatCurrency } from "@/lib/format";
+import type { ProjectionPoint } from "@/lib/projections";
+
+interface ProjectionChartProps {
+  points: ProjectionPoint[];
+  hasContributions: boolean;
+}
+
+export function ProjectionChart({
+  points,
+  hasContributions,
+}: ProjectionChartProps) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  if (points.length < 2) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-[var(--text-secondary)]">
+        Add holdings to chart future projections
+      </div>
+    );
+  }
+
+  const width = 760;
+  const height = 290;
+  const pad = { top: 20, right: 18, bottom: 34, left: 68 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const maxVal = Math.max(
+    1,
+    ...points.map((p) => Math.max(p.bullGbp, p.baseGbp, p.bearGbp, p.contributedGbp))
+  );
+  // Nice rounded upper bound
+  const niceMax = (() => {
+    const magnitude = Math.pow(10, Math.floor(Math.log10(maxVal)));
+    return Math.ceil((maxVal * 1.08) / magnitude) * magnitude;
+  })();
+
+  const xFor = (idx: number) =>
+    pad.left + (idx / (points.length - 1)) * plotW;
+  const yFor = (val: number) =>
+    pad.top + plotH - (Math.max(0, val) / niceMax) * plotH;
+
+  const buildLinePath = (getter: (p: ProjectionPoint) => number) =>
+    points
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${xFor(i).toFixed(1)} ${yFor(getter(p)).toFixed(1)}`)
+      .join(" ");
+
+  const bullPath = buildLinePath((p) => p.bullGbp);
+  const basePath = buildLinePath((p) => p.baseGbp);
+  const bearPath = buildLinePath((p) => p.bearGbp);
+  const contribPath = buildLinePath((p) => p.contributedGbp);
+
+  // Shaded Bear -> Bull range polygon
+  const areaPath = [
+    ...points.map(
+      (p, i) => `${i === 0 ? "M" : "L"} ${xFor(i).toFixed(1)} ${yFor(p.bullGbp).toFixed(1)}`
+    ),
+    ...[...points]
+      .reverse()
+      .map(
+        (p, revIdx) =>
+          `L ${xFor(points.length - 1 - revIdx).toFixed(1)} ${yFor(p.bearGbp).toFixed(1)}`
+      ),
+    "Z",
+  ].join(" ");
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
+    val: niceMax * t,
+    y: yFor(niceMax * t),
+  }));
+
+  // Choose ~5 evenly spaced X labels
+  const xTickIndices = (() => {
+    const count = Math.min(6, points.length);
+    const idxs = new Set<number>([0, points.length - 1]);
+    for (let i = 1; i < count - 1; i++) {
+      idxs.add(Math.round((i / (count - 1)) * (points.length - 1)));
+    }
+    return Array.from(idxs).sort((a, b) => a - b);
+  })();
+
+  const activePoint = hoverIdx !== null ? points[hoverIdx] : points[points.length - 1];
+  const activeX = hoverIdx !== null ? xFor(hoverIdx) : null;
+
+  return (
+    <div className="space-y-3">
+      {/* Live Scrub Readout */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs">
+        <span className="font-semibold text-[var(--text-primary)]">
+          {activePoint.dateLabel}
+          {hoverIdx === null && (
+            <span className="ml-1.5 font-normal text-[var(--text-muted)]">
+              (hover chart to inspect any date)
+            </span>
+          )}
+        </span>
+        <div className="tabular-nums flex flex-wrap items-center gap-4">
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--positive)]" />
+            <span className="text-[var(--text-secondary)]">Bull:</span>
+            <strong className="text-[var(--text-primary)]">
+              {formatCurrency(activePoint.bullGbp)}
+            </strong>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+            <span className="text-[var(--text-secondary)]">Base:</span>
+            <strong className="text-[var(--text-primary)]">
+              {formatCurrency(activePoint.baseGbp)}
+            </strong>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+            <span className="text-[var(--text-secondary)]">Bear:</span>
+            <strong className="text-[var(--text-primary)]">
+              {formatCurrency(activePoint.bearGbp)}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="relative w-full">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-auto w-full select-none overflow-visible"
+          role="img"
+          aria-label="Projected portfolio value range chart"
+          onMouseLeave={() => setHoverIdx(null)}
+        >
+          <defs>
+            <linearGradient id="rangeBandGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--positive)" stopOpacity="0.18" />
+              <stop offset="55%" stopColor="var(--accent)" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.10" />
+            </linearGradient>
+          </defs>
+
+          {/* Horizontal gridlines */}
+          {yTicks.map((tick, idx) => (
+            <g key={idx}>
+              <line
+                x1={pad.left}
+                x2={width - pad.right}
+                y1={tick.y}
+                y2={tick.y}
+                stroke="var(--border-hairline)"
+                strokeDasharray={idx === 0 ? undefined : "3 3"}
+              />
+              <text
+                x={pad.left - 8}
+                y={tick.y + 4}
+                textAnchor="end"
+                fontSize="11"
+                fill="var(--text-muted)"
+                className="tabular-nums"
+              >
+                {formatCurrency(tick.val, "GBP", { compact: true, maxFractionDigits: 1 })}
+              </text>
+            </g>
+          ))}
+
+          {/* X-axis labels */}
+          {xTickIndices.map((idx) => (
+            <text
+              key={idx}
+              x={xFor(idx)}
+              y={height - 8}
+              textAnchor={
+                idx === 0
+                  ? "start"
+                  : idx === points.length - 1
+                    ? "end"
+                    : "middle"
+              }
+              fontSize="11"
+              fill="var(--text-muted)"
+            >
+              {points[idx].dateLabel}
+            </text>
+          ))}
+
+          {/* Bear-to-Bull Shaded Cone */}
+          <path d={areaPath} fill="url(#rangeBandGrad)" />
+
+          {/* Optional Contributed Baseline */}
+          {hasContributions && (
+            <path
+              d={contribPath}
+              fill="none"
+              stroke="var(--text-muted)"
+              strokeWidth="1.5"
+              strokeDasharray="2 4"
+              opacity="0.7"
+            />
+          )}
+
+          {/* Bear, Base, Bull Curves */}
+          <path
+            d={bearPath}
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="1.75"
+            strokeDasharray="5 4"
+          />
+          <path
+            d={bullPath}
+            fill="none"
+            stroke="var(--positive)"
+            strokeWidth="1.75"
+            strokeDasharray="5 4"
+          />
+          <path
+            d={basePath}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Hover vertical guideline + dots */}
+          {activeX !== null && (
+            <g pointerEvents="none">
+              <line
+                x1={activeX}
+                x2={activeX}
+                y1={pad.top}
+                y2={pad.top + plotH}
+                stroke="var(--border-strong)"
+                strokeWidth="1"
+              />
+              <circle
+                cx={activeX}
+                cy={yFor(activePoint.bullGbp)}
+                r="4"
+                fill="var(--positive)"
+                stroke="var(--bg-surface)"
+                strokeWidth="2"
+              />
+              <circle
+                cx={activeX}
+                cy={yFor(activePoint.baseGbp)}
+                r="5"
+                fill="var(--accent)"
+                stroke="var(--bg-surface)"
+                strokeWidth="2"
+              />
+              <circle
+                cx={activeX}
+                cy={yFor(activePoint.bearGbp)}
+                r="4"
+                fill="#f59e0b"
+                stroke="var(--bg-surface)"
+                strokeWidth="2"
+              />
+            </g>
+          )}
+
+          {/* Invisible hit columns for smooth scrubbing */}
+          {points.map((p, idx) => {
+            const colW = plotW / Math.max(1, points.length - 1);
+            const x = Math.max(pad.left, xFor(idx) - colW / 2);
+            return (
+              <rect
+                key={p.monthIndex}
+                x={x}
+                y={pad.top}
+                width={colW}
+                height={plotH}
+                fill="transparent"
+                onMouseEnter={() => setHoverIdx(idx)}
+                onClick={() => setHoverIdx(idx)}
+              />
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}

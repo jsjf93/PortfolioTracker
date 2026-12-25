@@ -1,0 +1,9 @@
+{
+  "name": "PortfolioTracker",
+  "short_name": "Portfolio",
+  "description": "Live investment portfolio tracker across ISA, GIA, Crypto, and Cash in GBP.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0066ff"
+}

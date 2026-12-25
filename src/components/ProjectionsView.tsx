@@ -1,0 +1,626 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  Info,
+  RotateCcw,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+import { ProjectionChart } from "@/components/ProjectionChart";
+import { formatCurrency } from "@/lib/format";
+import {
+  buildDefaultAssumption,
+  buildDefaultAssumptionsMap,
+  computePortfolioProjection,
+  isBitcoinHolding,
+  type HoldingAssumption,
+  type ProjectionModelType,
+} from "@/lib/projections";
+import type { PortfolioSnapshotResponse } from "@/lib/types";
+
+const HORIZONS = [1, 3, 5, 10, 15, 20];
+
+interface ProjectionsViewProps {
+  data: PortfolioSnapshotResponse;
+}
+
+export function ProjectionsView({ data }: ProjectionsViewProps) {
+  const [years, setYears] = useState<number>(5);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    null
+  );
+  const [monthlyContribution, setMonthlyContribution] = useState<string>("0");
+  const [contributionTarget, setContributionTarget] = useState<
+    string | "PROPORTIONAL"
+  >("PROPORTIONAL");
+  const [includeCycleWave, setIncludeCycleWave] = useState<boolean>(true);
+
+  const [customAssumptions, setCustomAssumptions] = useState<
+    Record<string, HoldingAssumption>
+  >(() => buildDefaultAssumptionsMap(data.holdings));
+
+  // Merge defaults for any newly added holdings
+  const mergedAssumptions = useMemo(() => {
+    const out: Record<string, HoldingAssumption> = {};
+    for (const h of data.holdings) {
+      out[h.id] = customAssumptions[h.id] ?? buildDefaultAssumption(h);
+    }
+    return out;
+  }, [data.holdings, customAssumptions]);
+
+  const monthlyGbp = Math.max(0, Number(monthlyContribution) || 0);
+
+  const projection = useMemo(
+    () =>
+      computePortfolioProjection({
+        holdings: data.holdings,
+        accounts: data.accounts,
+        fxRates: data.fxRates,
+        assumptions: mergedAssumptions,
+        years,
+        selectedAccountId,
+        monthlyContributionGbp: monthlyGbp,
+        contributionTargetAccountId: contributionTarget,
+        includeCycleWave,
+      }),
+    [
+      data.holdings,
+      data.accounts,
+      data.fxRates,
+      mergedAssumptions,
+      years,
+      selectedAccountId,
+      monthlyGbp,
+      contributionTarget,
+      includeCycleWave,
+    ]
+  );
+
+  const updateAssumption = (
+    holdingId: string,
+    patch: Partial<HoldingAssumption>
+  ) => {
+    setCustomAssumptions((prev) => {
+      const existing =
+        prev[holdingId] ??
+        buildDefaultAssumption(
+          data.holdings.find((h) => h.id === holdingId) ?? data.holdings[0]
+        );
+      return {
+        ...prev,
+        [holdingId]: { ...existing, ...patch },
+      };
+    });
+  };
+
+  const resetDefaults = () => {
+    setCustomAssumptions(buildDefaultAssumptionsMap(data.holdings));
+    setYears(5);
+    setMonthlyContribution("0");
+    setContributionTarget("PROPORTIONAL");
+    setIncludeCycleWave(true);
+  };
+
+  const baseInvested =
+    projection.startValueGbp + projection.totalFutureContributionsGbp;
+  const mult = (val: number) =>
+    baseInvested > 0 ? `${(val / baseInvested).toFixed(2)}×` : "—";
+
+  const btcGauge = projection.btcGauge;
+
+  return (
+    <div className="space-y-6">
+      {/* Planner Controls Card */}
+      <section
+        aria-label="Projection controls"
+        className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+              Future Portfolio Projections
+            </h1>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Model Bear / Base / Bull ranges over time using asset-class growth
+              rates, Bitcoin Power Law bands, and optional monthly DCA.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={resetDefaults}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset defaults
+          </button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Horizon */}
+          <div>
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+              Time Horizon
+            </span>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {HORIZONS.map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => setYears(y)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    years === y
+                      ? "bg-[var(--accent)] text-white"
+                      : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {y}Y
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Account Scope */}
+          <div>
+            <label
+              htmlFor="proj-account-scope"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Portfolio Scope
+            </label>
+            <select
+              id="proj-account-scope"
+              value={selectedAccountId ?? "__ALL__"}
+              onChange={(e) =>
+                setSelectedAccountId(
+                  e.target.value === "__ALL__" ? null : e.target.value
+                )
+              }
+              className="mt-1.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+            >
+              <option value="__ALL__">All Accounts</option>
+              {data.accounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name} ({formatCurrency(acc.totalValueGbp)})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Monthly Contribution (DCA) */}
+          <div>
+            <label
+              htmlFor="proj-monthly-dca"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Monthly Contribution (£ / mo)
+            </label>
+            <div className="mt-1.5 flex gap-1.5">
+              <input
+                id="proj-monthly-dca"
+                type="number"
+                min="0"
+                step="50"
+                value={monthlyContribution}
+                onChange={(e) => setMonthlyContribution(e.target.value)}
+                placeholder="0"
+                className="tabular-nums w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              />
+              {!selectedAccountId && (
+                <select
+                  aria-label="Contribution destination account"
+                  value={contributionTarget}
+                  onChange={(e) => setContributionTarget(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                >
+                  <option value="PROPORTIONAL">Split proportionally</option>
+                  {data.accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      Into {acc.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          {/* 4-Year Halving Cycle Wave */}
+          <div className="flex flex-col justify-between">
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+              Crypto Cycle Overlay
+            </span>
+            <label className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
+              <span className="flex items-center gap-1.5">
+                <Activity
+                  className="h-3.5 w-3.5 text-[var(--accent)]"
+                  aria-hidden="true"
+                />
+                4-Year Halving Wave
+              </span>
+              <input
+                type="checkbox"
+                checked={includeCycleWave}
+                onChange={(e) => setIncludeCycleWave(e.target.checked)}
+                className="h-4 w-4 accent-[var(--accent)] cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      {/* Scenario Outcome Cards */}
+      <section
+        aria-label={`Projected ${years}-year outcomes`}
+        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#d97706]">
+              Conservative · Bear ({years}Y)
+            </span>
+            <span className="tabular-nums rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+              {mult(projection.endBearGbp)}
+            </span>
+          </div>
+          <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            {formatCurrency(projection.endBearGbp)}
+          </p>
+          <p className="tabular-nums mt-1 text-xs text-[var(--text-secondary)]">
+            {formatCurrency(projection.endBearGbp - baseInvested, "GBP", {
+              signed: true,
+            })}{" "}
+            vs capital invested
+          </p>
+        </div>
+
+        <div className="rounded-2xl border-2 border-[var(--accent)]/40 bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+              Expected · Base ({years}Y)
+            </span>
+            <span className="tabular-nums rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+              {mult(projection.endBaseGbp)}
+            </span>
+          </div>
+          <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            {formatCurrency(projection.endBaseGbp)}
+          </p>
+          <p className="tabular-nums mt-1 text-xs text-[var(--text-secondary)]">
+            {formatCurrency(projection.endBaseGbp - baseInvested, "GBP", {
+              signed: true,
+            })}{" "}
+            projected gain
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--positive)]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Optimistic · Bull ({years}Y)
+            </span>
+            <span className="tabular-nums rounded-full bg-[var(--positive-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--positive)]">
+              {mult(projection.endBullGbp)}
+            </span>
+          </div>
+          <p className="tabular-nums mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            {formatCurrency(projection.endBullGbp)}
+          </p>
+          <p className="tabular-nums mt-1 text-xs text-[var(--text-secondary)]">
+            {formatCurrency(projection.endBullGbp - baseInvested, "GBP", {
+              signed: true,
+            })}{" "}
+            projected gain
+          </p>
+        </div>
+      </section>
+
+      {/* Fan Chart + BTC Power Law Gauge */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <section
+          aria-label="Projected range chart"
+          className={`rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] ${
+            btcGauge ? "lg:col-span-2" : "lg:col-span-3"
+          }`}
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                {years}-Year Potential Value Range (GBP)
+              </h2>
+              <p className="tabular-nums text-xs text-[var(--text-secondary)]">
+                Starting from {formatCurrency(projection.startValueGbp)}
+                {projection.totalFutureContributionsGbp > 0 &&
+                  ` + ${formatCurrency(projection.totalFutureContributionsGbp)} future contributions`}
+              </p>
+            </div>
+          </div>
+
+          <ProjectionChart
+            points={projection.points}
+            hasContributions={projection.totalFutureContributionsGbp > 0}
+          />
+        </section>
+
+        {btcGauge && (
+          <section
+            aria-label="Bitcoin Power Law valuation gauge"
+            className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  BTC Power Law Gauge
+                </h2>
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                  Where are we now?
+                </span>
+              </div>
+
+              <div className="mt-3">
+                <span
+                  className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    btcGauge.zoneTone === "positive"
+                      ? "bg-[var(--positive-soft)] text-[var(--positive)]"
+                      : btcGauge.zoneTone === "negative"
+                        ? "bg-[var(--negative-soft)] text-[var(--negative)]"
+                        : btcGauge.zoneTone === "warning"
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          : "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  }`}
+                >
+                  {btcGauge.zoneLabel}
+                </span>
+              </div>
+
+              {/* Corridor Bar */}
+              <div className="mt-5">
+                <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-emerald-500 via-blue-500 via-60% to-rose-500">
+                  <div
+                    className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--text-primary)] shadow-md"
+                    style={{
+                      left: `${Math.max(3, Math.min(97, btcGauge.bandPosition * 100))}%`,
+                    }}
+                    title={`Live BTC: ${formatCurrency(btcGauge.livePriceGbp)}`}
+                  />
+                </div>
+                <div className="mt-2 flex justify-between text-[10px] font-medium text-[var(--text-muted)]">
+                  <span>Support</span>
+                  <span>Fair Value</span>
+                  <span>Cycle Top</span>
+                </div>
+              </div>
+
+              <dl className="tabular-nums mt-5 space-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs">
+                <div className="flex justify-between">
+                  <dt className="text-[var(--text-secondary)]">Live BTC Price</dt>
+                  <dd className="font-semibold text-[var(--text-primary)]">
+                    {formatCurrency(btcGauge.livePriceGbp)}{" "}
+                    <span className="font-normal text-[var(--text-muted)]">
+                      ({formatCurrency(btcGauge.livePriceUsd, "USD", { maxFractionDigits: 0 })})
+                    </span>
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--text-secondary)]">Power Law Support</dt>
+                  <dd className="text-[var(--text-primary)]">
+                    {formatCurrency(btcGauge.supportGbp, "GBP", { maxFractionDigits: 0 })}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--text-secondary)]">Power Law Fair Value</dt>
+                  <dd className="font-medium text-[var(--accent)]">
+                    {formatCurrency(btcGauge.fairGbp, "GBP", { maxFractionDigits: 0 })}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--text-secondary)]">Upper Resistance</dt>
+                  <dd className="text-[var(--text-primary)]">
+                    {formatCurrency(btcGauge.resistanceGbp, "GBP", { maxFractionDigits: 0 })}
+                  </dd>
+                </div>
+                <div className="flex justify-between border-t border-[var(--border-hairline)] pt-2">
+                  <dt className="text-[var(--text-secondary)]">Ratio to Fair Value</dt>
+                  <dd className="font-semibold text-[var(--text-primary)]">
+                    {btcGauge.ratioToFair.toFixed(2)}×
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--text-secondary)]">Halving Cycle</dt>
+                  <dd className="text-[var(--text-primary)]">
+                    {btcGauge.monthsSinceLastHalving}m in · Next ~{btcGauge.nextHalvingDate}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <p className="mt-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              {btcGauge.model === "BTC_DAMPENED_PL"
+                ? "Dampened Power Law: tapers the long-term slope and compresses cycle peak multiples to reflect diminishing returns as Bitcoin matures."
+                : "Classic Santostasi / Burger Power Law corridor from Genesis Block (Jan 2009), converted to GBP at live FX."}
+            </p>
+          </section>
+        )}
+      </div>
+
+      {/* Per-Asset Assumptions & Projected Breakdown */}
+      <section
+        aria-label="Per-asset growth assumptions"
+        className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Per-Asset Assumptions &amp; Year-{years} Range
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Adjust annual Bear / Base / Bull growth rates (%) per holding, or
+              toggle Bitcoin between Power Law and custom CAGR.
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <th className="pb-2.5 pr-3 text-left">Asset</th>
+                <th className="pb-2.5 px-2 text-left">Model / Annual CAGR (%)</th>
+                <th className="pb-2.5 px-2 text-right">Today</th>
+                <th className="pb-2.5 px-2 text-right">Bear ({years}Y)</th>
+                <th className="pb-2.5 px-2 text-right">Base ({years}Y)</th>
+                <th className="pb-2.5 pl-2 text-right">Bull ({years}Y)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-hairline)]">
+              {projection.byHolding.map((row) => {
+                const holding = data.holdings.find(
+                  (h) => h.id === row.holdingId
+                );
+                const assumption = mergedAssumptions[row.holdingId];
+                const isBtc = holding ? isBitcoinHolding(holding) : false;
+
+                return (
+                  <tr
+                    key={row.holdingId}
+                    className="transition-colors hover:bg-[var(--bg-hover)]"
+                  >
+                    <td className="py-3 pr-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: row.accountColor }}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            {row.displaySymbol}
+                          </div>
+                          <div className="max-w-[180px] truncate text-xs text-[var(--text-secondary)]">
+                            {row.name}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isBtc && (
+                          <select
+                            aria-label="Bitcoin projection model"
+                            value={assumption.model}
+                            onChange={(e) =>
+                              updateAssumption(row.holdingId, {
+                                model: e.target.value as ProjectionModelType,
+                              })
+                            }
+                            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-xs font-medium text-[var(--text-primary)]"
+                          >
+                            <option value="BTC_DAMPENED_PL">
+                              Dampened Power Law
+                            </option>
+                            <option value="BTC_POWER_LAW">
+                              Classic Power Law
+                            </option>
+                            <option value="CAGR">Custom CAGR</option>
+                          </select>
+                        )}
+
+                        {assumption.model === "BTC_DAMPENED_PL" ? (
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Diminishing returns · tapering peaks
+                          </span>
+                        ) : assumption.model === "BTC_POWER_LAW" ? (
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Support (0.42×) · Fair · Top (2.35×)
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <label className="flex items-center gap-1">
+                              <span className="text-[10px] font-medium text-[#d97706]">
+                                Bear
+                              </span>
+                              <input
+                                type="number"
+                                step="1"
+                                min="-80"
+                                max="200"
+                                value={assumption.bearPct}
+                                onChange={(e) =>
+                                  updateAssumption(row.holdingId, {
+                                    bearPct: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="tabular-nums w-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-1 text-right text-xs text-[var(--text-primary)]"
+                              />
+                            </label>
+                            <label className="flex items-center gap-1">
+                              <span className="text-[10px] font-medium text-[var(--accent)]">
+                                Base
+                              </span>
+                              <input
+                                type="number"
+                                step="1"
+                                min="-80"
+                                max="200"
+                                value={assumption.basePct}
+                                onChange={(e) =>
+                                  updateAssumption(row.holdingId, {
+                                    basePct: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="tabular-nums w-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-1 text-right text-xs text-[var(--text-primary)]"
+                              />
+                            </label>
+                            <label className="flex items-center gap-1">
+                              <span className="text-[10px] font-medium text-[var(--positive)]">
+                                Bull
+                              </span>
+                              <input
+                                type="number"
+                                step="1"
+                                min="-80"
+                                max="200"
+                                value={assumption.bullPct}
+                                onChange={(e) =>
+                                  updateAssumption(row.holdingId, {
+                                    bullPct: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="tabular-nums w-14 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-1.5 py-1 text-right text-xs text-[var(--text-primary)]"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right text-[var(--text-secondary)]">
+                      {formatCurrency(row.currentGbp)}
+                    </td>
+                    <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-medium text-[#d97706]">
+                      {formatCurrency(row.bearEndGbp)}
+                    </td>
+                    <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right font-semibold text-[var(--text-primary)]">
+                      {formatCurrency(row.baseEndGbp)}
+                    </td>
+                    <td className="tabular-nums whitespace-nowrap py-3 pl-2 text-right font-semibold text-[var(--positive)]">
+                      {formatCurrency(row.bullEndGbp)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="mt-4 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Projections are illustrative mathematical models based on your chosen
+          assumptions and historical patterns — not financial advice.
+        </p>
+      </section>
+    </div>
+  );
+}

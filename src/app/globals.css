@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --bg-canvas: light-dark(#f5f7fb, #0b0e14);
+  --bg-surface: light-dark(#ffffff, #131822);
+  --bg-subtle: light-dark(#eef2f7, #1b2230);
+  --bg-hover: light-dark(#f1f5f9, #1f2838);
+  --border-hairline: light-dark(#e2e8f0, #232c3d);
+  --border-strong: light-dark(#cbd5e1, #334155);
+
+  --text-primary: light-dark(#0f172a, #f8fafc);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --text-muted: light-dark(#64748b, #64748b);
+
+  --accent: light-dark(#0066ff, #3b82f6);
+  --accent-hover: light-dark(#0052cc, #60a5fa);
+  --accent-soft: light-dark(#eff6ff, rgba(59, 130, 246, 0.16));
+
+  --positive: light-dark(#059669, #34d399);
+  --positive-soft: light-dark(#ecfdf5, rgba(16, 185, 129, 0.16));
+  --negative: light-dark(#dc2626, #f87171);
+  --negative-soft: light-dark(#fef2f2, rgba(239, 68, 68, 0.16));
+
+  --shadow-card: light-dark(
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.35)
+  );
+  --shadow-dialog: light-dark(
+    0 20px 50px rgba(15, 23, 42, 0.18),
+    0 24px 60px rgba(0, 0, 0, 0.65)
+  );
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> modal styling following Modern Web Guidance */
+dialog.app-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 1rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-dialog);
+  max-width: min(34rem, calc(100vw - 1.5rem));
+  width: 100%;
+  max-height: min(90dvh, 46rem);
+  overflow: hidden;
+}
+
+dialog.app-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.app-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.app-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Responsive holdings table with @container query */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.holdings-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  --col-price: "Price";
+  --col-qty: "Quantity";
+  --col-value: "Value (GBP)";
+  --col-day: "24h / 1D";
+  --col-pnl: "Unrealised P&L";
+  --col-actions: "Actions";
+}
+
+.holdings-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+}
+
+@container (width < 680px) {
+  .holdings-table,
+  .holdings-table thead,
+  .holdings-table tbody,
+  .holdings-table tr,
+  .holdings-table th,
+  .holdings-table td {
+    display: block;
+  }
+
+  .holdings-table thead {
+    display: none;
+  }
+
+  .holdings-table tbody tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.875rem;
+    padding: 0.875rem;
+    background: var(--bg-surface);
+  }
+
+  .holdings-table tbody th {
+    padding: 0 0 0.625rem 0;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-hairline);
+    text-align: left;
+  }
+
+  .holdings-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0;
+    border: none;
+    text-align: right;
+  }
+
+  .holdings-table tbody td::before {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: left;
+  }
+
+  .holdings-table tbody td:nth-child(2)::before {
+    content: var(--col-price);
+  }
+  .holdings-table tbody td:nth-child(3)::before {
+    content: var(--col-qty);
+  }
+  .holdings-table tbody td:nth-child(4)::before {
+    content: var(--col-value);
+  }
+  .holdings-table tbody td:nth-child(5)::before {
+    content: var(--col-day);
+  }
+  .holdings-table tbody td:nth-child(6)::before {
+    content: var(--col-pnl);
+  }
+  .holdings-table tbody td:nth-child(7)::before {
+    content: var(--col-actions);
+  }
+}
