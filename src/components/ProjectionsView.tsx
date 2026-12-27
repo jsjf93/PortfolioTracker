@@ -16,13 +16,25 @@ import {
   buildDefaultAssumption,
   buildDefaultAssumptionsMap,
   computePortfolioProjection,
+  isAltCryptoHolding,
   isBitcoinHolding,
+  type ExitDestinationType,
   type HoldingAssumption,
   type ProjectionModelType,
 } from "@/lib/projections";
 import type { PortfolioSnapshotResponse } from "@/lib/types";
 
 const HORIZONS = [1, 3, 5, 10, 15, 20];
+const EXIT_YEAR_OPTIONS = [1, 2, 3, 4, 5, 7, 10];
+const EXIT_DESTINATION_LABELS: Record<
+  Exclude<ExitDestinationType, "NONE">,
+  string
+> = {
+  INDEX: "Index (8%)",
+  CASH: "Cash (4%)",
+  BTC: "BTC (PL)",
+  HOLD_FLAT: "Hold flat (0%)",
+};
 
 interface ProjectionsViewProps {
   data: PortfolioSnapshotResponse;
@@ -461,8 +473,9 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
               Per-Asset Assumptions &amp; Year-{years} Range
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Adjust annual Bear / Base / Bull growth rates (%) per holding, or
-              toggle Bitcoin between Power Law and custom CAGR.
+              Adjust growth models per holding (Bitcoin Power Law, Dampened BTC
+              Beta for altcoins, or custom CAGR) and optionally plan an exit &amp;
+              rotation year.
             </p>
           </div>
         </div>
@@ -473,6 +486,8 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
             const holding = data.holdings.find((h) => h.id === row.holdingId);
             const assumption = mergedAssumptions[row.holdingId];
             const isBtc = holding ? isBitcoinHolding(holding) : false;
+            const isAltCrypto = holding ? isAltCryptoHolding(holding) : false;
+            const isCash = holding?.assetType === "CASH";
 
             return (
               <div
@@ -522,6 +537,32 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                     <option value="BTC_POWER_LAW">Classic Power Law</option>
                     <option value="CAGR">Custom CAGR</option>
                   </Select>
+                )}
+
+                {isAltCrypto && (
+                  <div className="space-y-1">
+                    <Select
+                      aria-label={`${row.displaySymbol} projection model`}
+                      size="sm"
+                      surface="surface"
+                      value={assumption.model}
+                      onChange={(e) =>
+                        updateAssumption(row.holdingId, {
+                          model: e.target.value as ProjectionModelType,
+                        })
+                      }
+                      className="w-full"
+                      selectClassName="font-medium"
+                    >
+                      <option value="ALT_BTC_BETA">Dampened BTC Beta</option>
+                      <option value="CAGR">Custom CAGR</option>
+                    </Select>
+                    {assumption.model === "ALT_BTC_BETA" && (
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Decaying beta vs BTC Power Law · -12%/yr bear drift
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 {assumption.model === "CAGR" && (
@@ -583,6 +624,73 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                   </div>
                 )}
 
+                {!isCash && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      aria-label={`Planned exit year for ${row.displaySymbol}`}
+                      size="sm"
+                      surface="surface"
+                      value={assumption.exitYear ?? ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) {
+                          updateAssumption(row.holdingId, {
+                            exitYear: null,
+                            exitDestination: "NONE",
+                          });
+                        } else {
+                          updateAssumption(row.holdingId, {
+                            exitYear: Number(val),
+                            exitDestination:
+                              assumption.exitDestination === "NONE"
+                                ? "INDEX"
+                                : assumption.exitDestination,
+                          });
+                        }
+                      }}
+                      className="flex-1 min-w-[110px]"
+                    >
+                      <option value="">Hold full horizon</option>
+                      {EXIT_YEAR_OPTIONS.map((yr) => (
+                        <option key={yr} value={yr}>
+                          Sell in Year {yr}
+                        </option>
+                      ))}
+                    </Select>
+
+                    {assumption.exitYear !== null && (
+                      <Select
+                        aria-label={`Reinvest proceeds for ${row.displaySymbol}`}
+                        size="sm"
+                        surface="surface"
+                        value={
+                          assumption.exitDestination === "NONE"
+                            ? "INDEX"
+                            : assumption.exitDestination
+                        }
+                        onChange={(e) =>
+                          updateAssumption(row.holdingId, {
+                            exitDestination: e.target
+                              .value as ExitDestinationType,
+                          })
+                        }
+                        className="flex-1 min-w-[125px]"
+                      >
+                        {(
+                          Object.entries(EXIT_DESTINATION_LABELS) as [
+                            Exclude<ExitDestinationType, "NONE">,
+                            string,
+                          ][]
+                        ).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            → {label}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </div>
+                )}
+
                 <div className="tabular-nums grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs">
                   <div>
                     <span className="block text-[10px] text-[var(--text-muted)]">
@@ -616,11 +724,12 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
 
         {/* Desktop Table */}
         <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full min-w-[680px] border-collapse text-sm">
+          <table className="w-full min-w-[780px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="pb-2.5 pr-3 text-left">Asset</th>
                 <th className="pb-2.5 px-2 text-left">Model / Annual CAGR (%)</th>
+                <th className="pb-2.5 px-2 text-left">Planned Exit</th>
                 <th className="pb-2.5 px-2 text-right">Today</th>
                 <th className="pb-2.5 px-2 text-right">Bear ({years}Y)</th>
                 <th className="pb-2.5 px-2 text-right">Base ({years}Y)</th>
@@ -634,6 +743,10 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                 );
                 const assumption = mergedAssumptions[row.holdingId];
                 const isBtc = holding ? isBitcoinHolding(holding) : false;
+                const isAltCrypto = holding
+                  ? isAltCryptoHolding(holding)
+                  : false;
+                const isCash = holding?.assetType === "CASH";
 
                 return (
                   <tr
@@ -650,7 +763,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                           <div className="font-semibold text-[var(--text-primary)]">
                             {row.displaySymbol}
                           </div>
-                          <div className="max-w-[180px] truncate text-xs text-[var(--text-secondary)]">
+                          <div className="max-w-[160px] truncate text-xs text-[var(--text-secondary)]">
                             {row.name}
                           </div>
                         </div>
@@ -680,6 +793,24 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                           </Select>
                         )}
 
+                        {isAltCrypto && (
+                          <Select
+                            aria-label={`${row.displaySymbol} projection model`}
+                            size="xs"
+                            value={assumption.model}
+                            onChange={(e) =>
+                              updateAssumption(row.holdingId, {
+                                model: e.target.value as ProjectionModelType,
+                              })
+                            }
+                          >
+                            <option value="ALT_BTC_BETA">
+                              Dampened BTC Beta
+                            </option>
+                            <option value="CAGR">Custom CAGR</option>
+                          </Select>
+                        )}
+
                         {assumption.model === "BTC_DAMPENED_PL" ? (
                           <span className="text-xs text-[var(--text-secondary)]">
                             Diminishing returns · tapering peaks
@@ -687,6 +818,10 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                         ) : assumption.model === "BTC_POWER_LAW" ? (
                           <span className="text-xs text-[var(--text-secondary)]">
                             Support (0.42×) · Fair · Top (2.35×)
+                          </span>
+                        ) : assumption.model === "ALT_BTC_BETA" ? (
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Decaying BTC beta · -12% bear
                           </span>
                         ) : (
                           <div className="flex items-center gap-1.5 text-xs">
@@ -747,6 +882,75 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                           </div>
                         )}
                       </div>
+                    </td>
+
+                    <td className="py-3 px-2">
+                      {isCash ? (
+                        <span className="text-xs text-[var(--text-muted)]">
+                          —
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Select
+                            aria-label={`Planned exit year for ${row.displaySymbol}`}
+                            size="xs"
+                            value={assumption.exitYear ?? ""}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (!val) {
+                                updateAssumption(row.holdingId, {
+                                  exitYear: null,
+                                  exitDestination: "NONE",
+                                });
+                              } else {
+                                updateAssumption(row.holdingId, {
+                                  exitYear: Number(val),
+                                  exitDestination:
+                                    assumption.exitDestination === "NONE"
+                                      ? "INDEX"
+                                      : assumption.exitDestination,
+                                });
+                              }
+                            }}
+                          >
+                            <option value="">Hold</option>
+                            {EXIT_YEAR_OPTIONS.map((yr) => (
+                              <option key={yr} value={yr}>
+                                Sell Y{yr}
+                              </option>
+                            ))}
+                          </Select>
+
+                          {assumption.exitYear !== null && (
+                            <Select
+                              aria-label={`Reinvest proceeds for ${row.displaySymbol}`}
+                              size="xs"
+                              value={
+                                assumption.exitDestination === "NONE"
+                                  ? "INDEX"
+                                  : assumption.exitDestination
+                              }
+                              onChange={(e) =>
+                                updateAssumption(row.holdingId, {
+                                  exitDestination: e.target
+                                    .value as ExitDestinationType,
+                                })
+                              }
+                            >
+                              {(
+                                Object.entries(EXIT_DESTINATION_LABELS) as [
+                                  Exclude<ExitDestinationType, "NONE">,
+                                  string,
+                                ][]
+                              ).map(([key, label]) => (
+                                <option key={key} value={key}>
+                                  → {label}
+                                </option>
+                              ))}
+                            </Select>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     <td className="tabular-nums whitespace-nowrap py-3 px-2 text-right text-[var(--text-secondary)]">

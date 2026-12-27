@@ -2,8 +2,11 @@ import type { AccountSummary, EnrichedHolding, FxRates } from "@/lib/types";
 
 export type ProjectionModelType =
   | "CAGR"
+  | "ALT_BTC_BETA"
   | "BTC_DAMPENED_PL"
   | "BTC_POWER_LAW";
+
+export type ExitDestinationType = "NONE" | "CASH" | "INDEX" | "BTC" | "HOLD_FLAT";
 
 export interface HoldingAssumption {
   holdingId: string;
@@ -12,6 +15,10 @@ export interface HoldingAssumption {
   bearPct: number;
   basePct: number;
   bullPct: number;
+  /** Optional planned exit year (e.g. 3 = sell after 3 years) */
+  exitYear: number | null;
+  /** Where proceeds are rotated after exitYear */
+  exitDestination: ExitDestinationType;
 }
 
 export interface ProjectionPoint {
@@ -33,6 +40,9 @@ export interface HoldingProjectionEnd {
   accountName: string;
   accountColor: string;
   model: ProjectionModelType;
+  exitYear: number | null;
+  exitDestination: ExitDestinationType;
+  exitedInHorizon: boolean;
   currentGbp: number;
   bearEndGbp: number;
   baseEndGbp: number;
@@ -151,6 +161,19 @@ export function isBitcoinHolding(h: EnrichedHolding): boolean {
   );
 }
 
+export function isAltCryptoHolding(h: EnrichedHolding): boolean {
+  return h.assetType === "CRYPTO" && !isBitcoinHolding(h);
+}
+
+const EXIT_DESTINATION_RATES: Record<
+  Exclude<ExitDestinationType, "NONE" | "BTC">,
+  { bearPct: number; basePct: number; bullPct: number }
+> = {
+  CASH: { bearPct: 2, basePct: 4, bullPct: 4.5 },
+  INDEX: { bearPct: 5, basePct: 8, bullPct: 11 },
+  HOLD_FLAT: { bearPct: 0, basePct: 0, bullPct: 0 },
+};
+
 const INDEX_ETF_HINTS = [
   "VALL",
   "VWRP",
@@ -178,6 +201,8 @@ export function buildDefaultAssumption(h: EnrichedHolding): HoldingAssumption {
       bearPct: 8,
       basePct: 18,
       bullPct: 28,
+      exitYear: null,
+      exitDestination: "NONE",
     };
   }
 
@@ -188,16 +213,20 @@ export function buildDefaultAssumption(h: EnrichedHolding): HoldingAssumption {
       bearPct: 2,
       basePct: 4,
       bullPct: 4.5,
+      exitYear: null,
+      exitDestination: "NONE",
     };
   }
 
   if (h.assetType === "CRYPTO") {
     return {
       holdingId: h.id,
-      model: "CAGR",
+      model: "ALT_BTC_BETA",
       bearPct: -15,
       basePct: 18,
       bullPct: 45,
+      exitYear: null,
+      exitDestination: "NONE",
     };
   }
 
@@ -213,6 +242,8 @@ export function buildDefaultAssumption(h: EnrichedHolding): HoldingAssumption {
       bearPct: 5,
       basePct: 8,
       bullPct: 11,
+      exitYear: null,
+      exitDestination: "NONE",
     };
   }
 
@@ -224,6 +255,8 @@ export function buildDefaultAssumption(h: EnrichedHolding): HoldingAssumption {
       bearPct: -5,
       basePct: 14,
       bullPct: 28,
+      exitYear: null,
+      exitDestination: "NONE",
     };
   }
 
@@ -234,6 +267,8 @@ export function buildDefaultAssumption(h: EnrichedHolding): HoldingAssumption {
     bearPct: 5,
     basePct: 11,
     bullPct: 18,
+    exitYear: null,
+    exitDestination: "NONE",
   };
 }
 
@@ -388,16 +423,25 @@ export function computePortfolioProjection(params: {
     }
   }
 
-  // Simulate month-by-month per holding so DCA + Power Law + Cycle Wave compose cleanly
+  // Simulate month-by-month per holding so DCA + Power Law + Cycle Wave + Exits compose cleanly
   const state = scopedHoldings.map((h) => {
     const assumption = assumptions[h.id] ?? buildDefaultAssumption(h);
+    const hasPlannedExit =
+      assumption.exitYear !== null &&
+      assumption.exitYear > 0 &&
+      assumption.exitDestination !== "NONE";
     return {
       holding: h,
       assumption,
+      exitMonth: hasPlannedExit ? Math.round((assumption.exitYear ?? 0) * 12) : null,
+      hasExited: false,
       bearVal: h.valueGbp,
       baseVal: h.valueGbp,
       bullVal: h.valueGbp,
-      // For BTC Power Law we track BTC units separately so DCA buys units at projected prices
+      lastDisplayBear: h.valueGbp,
+      lastDisplayBase: h.valueGbp,
+      lastDisplayBull: h.valueGbp,
+      // For BTC Power Law (or holdings rotated into BTC) we track BTC units separately
       bearUnits: h.quantity,
       baseUnits: h.quantity,
       bullUnits: h.quantity,
@@ -426,16 +470,44 @@ export function computePortfolioProjection(params: {
     contributedGbp: startValueGbp,
   });
 
+  let prevBtcDampenedFairUsd = getBtcDampenedPowerLawUsd(now).fairUsd;
+
   for (let m = 1; m <= totalMonths; m++) {
     const dt = addMonths(now, m);
+    const tYears = m / 12;
     // Smooth blend from today's live price into Power Law bands over the first 12 months
     const plBlend = Math.min(1, m / 12);
     const cycleMult = includeCycleWave
       ? getHalvingCycleMultiplier(dt, 0.28)
       : 1;
     const altCycleMult = includeCycleWave
-      ? getHalvingCycleMultiplier(dt, 0.36)
+      ? getHalvingCycleMultiplier(
+          dt,
+          Math.max(0.14, 0.34 * Math.pow(0.95, tYears))
+        )
       : 1;
+
+    // Precompute BTC Dampened Power Law values for this month (used by BTC, ALT_BTC_BETA, and BTC rotations)
+    const btcDampenedPl = getBtcDampenedPowerLawUsd(dt);
+    const btcMonthFactor =
+      prevBtcDampenedFairUsd > 0
+        ? Math.max(1, btcDampenedPl.fairUsd / prevBtcDampenedFairUsd)
+        : 1;
+    prevBtcDampenedFairUsd = btcDampenedPl.fairUsd;
+
+    const btcDampenedWave = includeCycleWave
+      ? getHalvingCycleMultiplier(
+          dt,
+          Math.max(0.1, 0.2 * Math.pow(0.94, tYears))
+        )
+      : 1;
+    const btcDampenedBearGbp = btcDampenedPl.supportUsd * usdToGbp;
+    const btcDampenedBaseGbp =
+      btcDampenedPl.fairUsd * usdToGbp * btcDampenedWave;
+    const btcDampenedBullGbp =
+      btcDampenedPl.resistanceUsd *
+      usdToGbp *
+      (includeCycleWave ? Math.max(0.88, btcDampenedWave) : 1);
 
     let sumBear = 0;
     let sumBase = 0;
@@ -445,63 +517,130 @@ export function computePortfolioProjection(params: {
       const monthlyAdd =
         monthlyContributionGbp * (holdingWeights.get(st.holding.id) ?? 0);
 
-      if (
-        st.assumption.model === "BTC_POWER_LAW" ||
-        st.assumption.model === "BTC_DAMPENED_PL"
-      ) {
-        const liveGbp = st.holding.unitPriceGbp ?? 0;
-        const isDampened = st.assumption.model === "BTC_DAMPENED_PL";
-        const pl = isDampened
-          ? getBtcDampenedPowerLawUsd(dt)
-          : getBtcPowerLawUsd(dt);
-        // Dampened model also tapers cycle wave amplitude as BTC matures
-        const btcWave = includeCycleWave
-          ? isDampened
-            ? getHalvingCycleMultiplier(
-                dt,
-                Math.max(0.1, 0.2 * Math.pow(0.94, m / 12))
-              )
-            : cycleMult
-          : 1;
-        const plBearGbp = pl.supportUsd * usdToGbp;
-        const plBaseGbp = pl.fairUsd * usdToGbp * btcWave;
-        const plBullGbp =
-          pl.resistanceUsd *
-          usdToGbp *
-          (includeCycleWave ? Math.max(0.88, btcWave) : 1);
+      let displayBear: number;
+      let displayBase: number;
+      let displayBull: number;
 
-        const priceBear = liveGbp * (1 - plBlend) + plBearGbp * plBlend;
-        const priceBase = liveGbp * (1 - plBlend) + plBaseGbp * plBlend;
-        const priceBull = liveGbp * (1 - plBlend) + plBullGbp * plBlend;
-
-        if (monthlyAdd > 0) {
-          if (priceBear > 0) st.bearUnits += monthlyAdd / priceBear;
-          if (priceBase > 0) st.baseUnits += monthlyAdd / priceBase;
-          if (priceBull > 0) st.bullUnits += monthlyAdd / priceBull;
+      if (st.hasExited) {
+        const dest = st.assumption.exitDestination;
+        if (dest === "BTC") {
+          if (monthlyAdd > 0) {
+            if (btcDampenedBearGbp > 0)
+              st.bearUnits += monthlyAdd / btcDampenedBearGbp;
+            if (btcDampenedBaseGbp > 0)
+              st.baseUnits += monthlyAdd / btcDampenedBaseGbp;
+            if (btcDampenedBullGbp > 0)
+              st.bullUnits += monthlyAdd / btcDampenedBullGbp;
+          }
+          st.bearVal = st.bearUnits * btcDampenedBearGbp;
+          st.baseVal = st.baseUnits * btcDampenedBaseGbp;
+          st.bullVal = st.bullUnits * btcDampenedBullGbp;
+        } else if (dest !== "NONE") {
+          const rates = EXIT_DESTINATION_RATES[dest];
+          const rBear = Math.pow(1 + rates.bearPct / 100, 1 / 12);
+          const rBase = Math.pow(1 + rates.basePct / 100, 1 / 12);
+          const rBull = Math.pow(1 + rates.bullPct / 100, 1 / 12);
+          st.bearVal = st.bearVal * rBear + monthlyAdd;
+          st.baseVal = st.baseVal * rBase + monthlyAdd;
+          st.bullVal = st.bullVal * rBull + monthlyAdd;
         }
 
-        st.bearVal = st.bearUnits * priceBear;
-        st.baseVal = st.baseUnits * priceBase;
-        st.bullVal = st.bullUnits * priceBull;
+        displayBear = st.bearVal;
+        displayBase = st.baseVal;
+        displayBull = st.bullVal;
       } else {
-        const rBear = Math.pow(1 + st.assumption.bearPct / 100, 1 / 12);
-        const rBase = Math.pow(1 + st.assumption.basePct / 100, 1 / 12);
-        const rBull = Math.pow(1 + st.assumption.bullPct / 100, 1 / 12);
+        if (
+          st.assumption.model === "BTC_POWER_LAW" ||
+          st.assumption.model === "BTC_DAMPENED_PL"
+        ) {
+          const liveGbp = st.holding.unitPriceGbp ?? 0;
+          const isDampened = st.assumption.model === "BTC_DAMPENED_PL";
+          let plBearGbp: number;
+          let plBaseGbp: number;
+          let plBullGbp: number;
 
-        st.bearVal = st.bearVal * rBear + monthlyAdd;
-        st.baseVal = st.baseVal * rBase + monthlyAdd;
-        st.bullVal = st.bullVal * rBull + monthlyAdd;
+          if (isDampened) {
+            plBearGbp = btcDampenedBearGbp;
+            plBaseGbp = btcDampenedBaseGbp;
+            plBullGbp = btcDampenedBullGbp;
+          } else {
+            const pl = getBtcPowerLawUsd(dt);
+            plBearGbp = pl.supportUsd * usdToGbp;
+            plBaseGbp = pl.fairUsd * usdToGbp * cycleMult;
+            plBullGbp =
+              pl.resistanceUsd *
+              usdToGbp *
+              (includeCycleWave ? Math.max(0.88, cycleMult) : 1);
+          }
+
+          const priceBear = liveGbp * (1 - plBlend) + plBearGbp * plBlend;
+          const priceBase = liveGbp * (1 - plBlend) + plBaseGbp * plBlend;
+          const priceBull = liveGbp * (1 - plBlend) + plBullGbp * plBlend;
+
+          if (monthlyAdd > 0) {
+            if (priceBear > 0) st.bearUnits += monthlyAdd / priceBear;
+            if (priceBase > 0) st.baseUnits += monthlyAdd / priceBase;
+            if (priceBull > 0) st.bullUnits += monthlyAdd / priceBull;
+          }
+
+          st.bearVal = st.bearUnits * priceBear;
+          st.baseVal = st.baseUnits * priceBase;
+          st.bullVal = st.bullUnits * priceBull;
+        } else if (st.assumption.model === "ALT_BTC_BETA") {
+          // Asymmetric, time-decaying beta anchored to BTC's Dampened Power Law:
+          // - Bull starts at ~2.4x BTC log-growth and decays excess beta with a 4-year half-life
+          // - Base starts near 1.0x BTC growth and gently tapers toward ~0.7x (dilution/competition)
+          // - Bear reflects structural altcoin attrition (-12%/yr)
+          const bullBeta = 1.0 + 1.4 * Math.pow(0.5, tYears / 4);
+          const baseBeta = 0.7 + 0.3 * Math.pow(0.5, tYears / 5);
+          const rBear = Math.pow(1 - 0.12, 1 / 12);
+          const rBase = Math.pow(btcMonthFactor, baseBeta);
+          const rBull = Math.pow(btcMonthFactor, bullBeta);
+
+          st.bearVal = st.bearVal * rBear + monthlyAdd;
+          st.baseVal = st.baseVal * rBase + monthlyAdd;
+          st.bullVal = st.bullVal * rBull + monthlyAdd;
+        } else {
+          const rBear = Math.pow(1 + st.assumption.bearPct / 100, 1 / 12);
+          const rBase = Math.pow(1 + st.assumption.basePct / 100, 1 / 12);
+          const rBull = Math.pow(1 + st.assumption.bullPct / 100, 1 / 12);
+
+          st.bearVal = st.bearVal * rBear + monthlyAdd;
+          st.baseVal = st.baseVal * rBase + monthlyAdd;
+          st.bullVal = st.bullVal * rBull + monthlyAdd;
+        }
+
+        // Apply optional cycle wave to non-BTC crypto on display values
+        const isAltCrypto =
+          st.holding.assetType === "CRYPTO" &&
+          (st.assumption.model === "CAGR" ||
+            st.assumption.model === "ALT_BTC_BETA");
+        displayBear = st.bearVal;
+        displayBase = isAltCrypto ? st.baseVal * altCycleMult : st.baseVal;
+        displayBull = isAltCrypto
+          ? st.bullVal * (includeCycleWave ? Math.max(0.85, altCycleMult) : 1)
+          : st.bullVal;
+
+        // Trigger planned exit / rotation at exitMonth, crystallizing displayed value
+        if (st.exitMonth !== null && m === st.exitMonth) {
+          st.hasExited = true;
+          st.bearVal = displayBear;
+          st.baseVal = displayBase;
+          st.bullVal = displayBull;
+          if (st.assumption.exitDestination === "BTC") {
+            st.bearUnits =
+              btcDampenedBearGbp > 0 ? displayBear / btcDampenedBearGbp : 0;
+            st.baseUnits =
+              btcDampenedBaseGbp > 0 ? displayBase / btcDampenedBaseGbp : 0;
+            st.bullUnits =
+              btcDampenedBullGbp > 0 ? displayBull / btcDampenedBullGbp : 0;
+          }
+        }
       }
 
-      // Apply optional cycle wave to non-BTC crypto on display values
-      const isAltCrypto =
-        st.holding.assetType === "CRYPTO" &&
-        st.assumption.model === "CAGR";
-      const displayBear = st.bearVal;
-      const displayBase = isAltCrypto ? st.baseVal * altCycleMult : st.baseVal;
-      const displayBull = isAltCrypto
-        ? st.bullVal * (includeCycleWave ? Math.max(0.85, altCycleMult) : 1)
-        : st.bullVal;
+      st.lastDisplayBear = displayBear;
+      st.lastDisplayBase = displayBase;
+      st.lastDisplayBull = displayBull;
 
       sumBear += displayBear;
       sumBase += displayBase;
@@ -530,10 +669,13 @@ export function computePortfolioProjection(params: {
       accountName: st.holding.accountName,
       accountColor: st.holding.accountColor,
       model: st.assumption.model,
+      exitYear: st.assumption.exitYear,
+      exitDestination: st.assumption.exitDestination,
+      exitedInHorizon: st.hasExited,
       currentGbp: st.holding.valueGbp,
-      bearEndGbp: st.bearVal,
-      baseEndGbp: st.baseVal,
-      bullEndGbp: st.bullVal,
+      bearEndGbp: st.lastDisplayBear,
+      baseEndGbp: st.lastDisplayBase,
+      bullEndGbp: st.lastDisplayBull,
     }))
     .sort((a, b) => b.baseEndGbp - a.baseEndGbp);
 
