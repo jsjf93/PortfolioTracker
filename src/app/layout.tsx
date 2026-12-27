@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { InlineScript } from "@/components/InlineScript";
 import { PrivacyProvider } from "@/components/PrivacyContext";
@@ -29,11 +30,14 @@ export const viewport: Viewport = {
 
 const themeInitScript = `try{var s=localStorage.getItem("color-scheme");document.querySelector('meta[name="color-scheme"]').content=(s==="dark"||s==="light")?s:"light";}catch(e){}`;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const initialIsPrivate = cookieStore.get("privacy-mode")?.value === "true";
+
   return (
     <html
       lang="en"
@@ -45,7 +49,9 @@ export default function RootLayout({
         <InlineScript html={themeInitScript} />
       </head>
       <body className="min-h-full flex flex-col">
-        <PrivacyProvider>{children}</PrivacyProvider>
+        <PrivacyProvider initialIsPrivate={initialIsPrivate}>
+          {children}
+        </PrivacyProvider>
       </body>
     </html>
   );

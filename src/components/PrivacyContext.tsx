@@ -4,40 +4,23 @@ import {
   createContext,
   useCallback,
   useContext,
-  useSyncExternalStore,
+  useEffect,
+  useRef,
+  useState,
 } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { formatCurrency, formatQuantity } from "@/lib/format";
 
-const STORAGE_KEY = "privacy-mode";
-const listeners = new Set<() => void>();
+const COOKIE_NAME = "privacy-mode";
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
-function notifyListeners() {
-  for (const l of listeners) l();
-}
-
-function subscribe(callback: () => void) {
-  listeners.add(callback);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) callback();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(callback);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function getSnapshot(): boolean {
+function writePrivacyCookie(value: boolean) {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "true";
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${COOKIE_NAME}=${value}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
   } catch {
-    return false;
+    // Ignore cookie write errors
   }
-}
-
-function getServerSnapshot(): boolean {
-  return false;
 }
 
 const CURRENCY_PREFIX: Record<"GBP" | "USD" | "EUR", string> = {
@@ -59,22 +42,37 @@ interface PrivacyContextValue {
 
 const PrivacyContext = createContext<PrivacyContextValue | null>(null);
 
-export function PrivacyProvider({ children }: { children: React.ReactNode }) {
-  const isPrivate = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot
-  );
+export function PrivacyProvider({
+  initialIsPrivate = false,
+  children,
+}: {
+  initialIsPrivate?: boolean;
+  children: React.ReactNode;
+}) {
+  const [isPrivate, setIsPrivate] = useState(initialIsPrivate);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(COOKIE_NAME);
+    channelRef.current = channel;
+    channel.onmessage = (event) => {
+      if (typeof event.data === "boolean") {
+        setIsPrivate(event.data);
+      }
+    };
+    return () => {
+      channel.close();
+      channelRef.current = null;
+    };
+  }, []);
 
   const togglePrivacy = useCallback(() => {
-    const next = !getSnapshot();
-    try {
-      localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // Ignore storage errors
-    }
-    notifyListeners();
-  }, []);
+    const next = !isPrivate;
+    writePrivacyCookie(next);
+    setIsPrivate(next);
+    channelRef.current?.postMessage(next);
+  }, [isPrivate]);
 
   const maskCurrency = useCallback<PrivacyContextValue["maskCurrency"]>(
     (value, currency = "GBP", options) => {
