@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
 import { usePrivacy } from "@/components/PrivacyContext";
+import { Select } from "@/components/Select";
 import type { AccountSummary, AccountType } from "@/lib/types";
 
 const SWATCHES = [
@@ -115,18 +116,20 @@ export function AccountModal({
               >
                 Type
               </label>
-              <select
+              <Select
                 id="new-account-type"
+                size="sm"
+                surface="surface"
                 value={type}
                 onChange={(e) => setType(e.target.value as AccountType)}
-                className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="mt-1 w-full"
               >
                 <option value="ISA">ISA</option>
                 <option value="GIA">GIA</option>
                 <option value="CRYPTO">Crypto</option>
                 <option value="CASH">Cash</option>
                 <option value="OTHER">Other</option>
-              </select>
+              </Select>
             </div>
           </div>
 

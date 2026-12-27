@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { ProjectionChart } from "@/components/ProjectionChart";
 import { usePrivacy } from "@/components/PrivacyContext";
+import { Select } from "@/components/Select";
 import { formatCurrency } from "@/lib/format";
 import {
   buildDefaultAssumption,
@@ -171,15 +172,16 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
             >
               Portfolio Scope
             </label>
-            <select
+            <Select
               id="proj-account-scope"
+              size="md"
               value={selectedAccountId ?? "__ALL__"}
               onChange={(e) =>
                 setSelectedAccountId(
                   e.target.value === "__ALL__" ? null : e.target.value
                 )
               }
-              className="mt-1.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="mt-1.5 w-full"
             >
               <option value="__ALL__">All Accounts</option>
               {data.accounts.map((acc) => (
@@ -187,7 +189,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                   {acc.name} ({maskCurrency(acc.totalValueGbp)})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {/* Monthly Contribution (DCA) */}
@@ -210,11 +212,12 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                 className="tabular-nums w-full sm:w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
               {!selectedAccountId && (
-                <select
+                <Select
                   aria-label="Contribution destination account"
+                  size="md"
                   value={contributionTarget}
                   onChange={(e) => setContributionTarget(e.target.value)}
-                  className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2 text-base sm:text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  className="min-w-0 flex-1"
                 >
                   <option value="PROPORTIONAL">Split proportionally</option>
                   {data.accounts.map((acc) => (
@@ -222,7 +225,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                       Into {acc.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
           </div>
@@ -502,20 +505,23 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                 </div>
 
                 {isBtc && (
-                  <select
+                  <Select
                     aria-label="Bitcoin projection model"
+                    size="sm"
+                    surface="surface"
                     value={assumption.model}
                     onChange={(e) =>
                       updateAssumption(row.holdingId, {
                         model: e.target.value as ProjectionModelType,
                       })
                     }
-                    className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-base sm:text-xs font-medium text-[var(--text-primary)]"
+                    className="w-full"
+                    selectClassName="font-medium"
                   >
                     <option value="BTC_DAMPENED_PL">Dampened Power Law</option>
                     <option value="BTC_POWER_LAW">Classic Power Law</option>
                     <option value="CAGR">Custom CAGR</option>
-                  </select>
+                  </Select>
                 )}
 
                 {assumption.model === "CAGR" && (
@@ -654,15 +660,15 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                     <td className="py-3 px-2">
                       <div className="flex flex-wrap items-center gap-2">
                         {isBtc && (
-                          <select
+                          <Select
                             aria-label="Bitcoin projection model"
+                            size="xs"
                             value={assumption.model}
                             onChange={(e) =>
                               updateAssumption(row.holdingId, {
                                 model: e.target.value as ProjectionModelType,
                               })
                             }
-                            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-xs font-medium text-[var(--text-primary)]"
                           >
                             <option value="BTC_DAMPENED_PL">
                               Dampened Power Law
@@ -671,7 +677,7 @@ export function ProjectionsView({ data }: ProjectionsViewProps) {
                               Classic Power Law
                             </option>
                             <option value="CAGR">Custom CAGR</option>
-                          </select>
+                          </Select>
                         )}
 
                         {assumption.model === "BTC_DAMPENED_PL" ? (

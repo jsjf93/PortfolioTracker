@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Search, Trash2 } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
+import { Select } from "@/components/Select";
 import type {
   AccountSummary,
   AssetSearchResult,
@@ -341,17 +342,19 @@ export function HoldingModal({
                   >
                     Asset Type
                   </label>
-                  <select
+                  <Select
                     id="manual-asset-type"
+                    size="sm"
+                    surface="surface"
                     value={assetType}
                     onChange={(e) => setAssetType(e.target.value as AssetType)}
-                    className="mt-1 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-base sm:text-sm text-[var(--text-primary)]"
+                    className="mt-1 w-full"
                   >
                     <option value="STOCK_ETF">Stock / ETF</option>
                     <option value="UK_FUND">UK Fund (OEIC)</option>
                     <option value="CRYPTO">Crypto (CoinGecko ID)</option>
                     <option value="CASH">Cash</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label
@@ -428,19 +431,19 @@ export function HoldingModal({
             >
               Account
             </label>
-            <select
+            <Select
               id="holding-account"
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
               required
-              className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+              className="mt-1 w-full"
             >
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
                   {acc.name} ({acc.type})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
@@ -487,18 +490,19 @@ export function HoldingModal({
                 placeholder="Leave blank if unknown"
                 className="tabular-nums min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-base sm:text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
-              <select
+              <Select
                 aria-label="Average buy price currency"
                 value={avgBuyCurrency}
                 onChange={(e) =>
                   setAvgBuyCurrency(e.target.value as "GBP" | "USD" | "EUR")
                 }
-                className="w-24 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2.5 text-sm font-medium text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                className="w-28 shrink-0"
+                selectClassName="font-medium"
               >
                 <option value="GBP">GBP £</option>
                 <option value="USD">USD $</option>
                 <option value="EUR">EUR €</option>
-              </select>
+              </Select>
             </div>
           </div>
         )}
